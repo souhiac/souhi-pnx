@@ -1,6 +1,6 @@
 name: SouhiPNX
 main: dev.souhi.pnx.SouhiPnxPlugin
-version: 0.1.0-SNAPSHOT
+version: 0.1.0
 api: ["3.0.6"]
 load: POSTWORLD
 author: Zwuiix

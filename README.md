@@ -7,6 +7,7 @@
 SouhiPNX receives validated actions from the Souhi Bedrock proxy, dispatches them through PNX's native player handlers, and synchronizes authoritative backend state back to the proxy.
 
 [![CI](https://github.com/souhiac/souhi-pnx/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/souhiac/souhi-pnx/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/souhiac/souhi-pnx?display_name=tag&color=7c5cff)](https://github.com/souhiac/souhi-pnx/releases)
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![PowerNukkitX](https://img.shields.io/badge/PowerNukkitX-3.0.6-31a8ff)](https://github.com/PowerNukkitX/PowerNukkitX/releases/tag/3.0.6)
 
