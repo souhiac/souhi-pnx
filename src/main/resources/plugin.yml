@@ -1,0 +1,13 @@
+name: SouhiPNX
+main: dev.souhi.pnx.SouhiPnxPlugin
+version: 0.1.0-SNAPSHOT
+api: ["3.0.6"]
+load: POSTWORLD
+author: Zwuiix
+website: https://github.com/souhiac/souhi-pnx
+description: PowerNukkitX backend for Souhi player actions, permissions, world transitions and state synchronization.
+
+permissions:
+  souhi.backend:
+    description: Marks permissions synchronized from the Souhi proxy.
+    default: false
