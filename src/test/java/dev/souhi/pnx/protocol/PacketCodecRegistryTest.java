@@ -46,11 +46,20 @@ class PacketCodecRegistryTest {
                 new PacketCodecRegistry()
                         .extend(NetworkConstants.CODEC, NetworkConstants.CODEC.createHelper());
         var helper = codec.createHelper();
+        String vector123 = "0000803f0000004000004040";
+        String vector456 = "000080400000a0400000c040";
+        // SouhiPM fixtures from tests/packet-pool.php and tests/backend-actions.php.
         List<String> fixtures =
                 List.of(
                         "f80301750100",
                         "f903" + "00".repeat(20) + "01",
                         "fa03ac02010003",
+                        "fa03ac020101100300",
+                        "fa03ac020102100300" + vector123,
+                        "fa03ac0201030300" + vector123 + vector456,
+                        "fa03ac0201030301" + vector123 + vector456,
+                        "fa03ac020104030005100004" + vector123 + vector456 + "01",
+                        "fa03ac020105030000" + vector123,
                         "fb0301017700" + "00".repeat(20),
                         "fc030101",
                         "fd0301" + "00".repeat(12),

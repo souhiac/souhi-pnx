@@ -1,6 +1,7 @@
 package dev.souhi.pnx.handler;
 
-import dev.souhi.pnx.protocol.Packets;
+import dev.souhi.pnx.protocol.PlayerPositionAckPacket;
+import dev.souhi.pnx.protocol.PlayerResyncPacket;
 import dev.souhi.pnx.session.BackendSession;
 import org.cloudburstmc.math.vector.Vector2i;
 import org.cloudburstmc.math.vector.Vector3f;
@@ -12,18 +13,18 @@ import org.powernukkitx.math.Vector3;
 
 /** Runs bounded resynchronization through PNX's own player, block, and chunk APIs. */
 public final class ResyncProcessor {
-    public void process(Player player, BackendSession session, Packets.Resync request) {
+    public void process(Player player, BackendSession session, PlayerResyncPacket request) {
         long tick = player.getServer().getTickLong();
         if (session.transitionPending()
                 || request.transitionId != session.transitionId()
                 || !session.allowResync(tick)) return;
 
-        if ((request.flags & Packets.Resync.INVENTORY) != 0) player.syncInventory();
-        if ((request.flags & Packets.Resync.ATTRIBUTES) != 0) player.syncAttributes();
-        if ((request.flags & Packets.Resync.PLAYER_STATE) != 0) player.sendData(player);
-        if ((request.flags & Packets.Resync.BLOCKS) != 0)
+        if ((request.flags & PlayerResyncPacket.INVENTORY) != 0) player.syncInventory();
+        if ((request.flags & PlayerResyncPacket.ATTRIBUTES) != 0) player.syncAttributes();
+        if ((request.flags & PlayerResyncPacket.PLAYER_STATE) != 0) player.sendData(player);
+        if ((request.flags & PlayerResyncPacket.BLOCKS) != 0)
             resyncBlocks(player, request.blockPositions);
-        if ((request.flags & Packets.Resync.CHUNKS) != 0)
+        if ((request.flags & PlayerResyncPacket.CHUNKS) != 0)
             resyncChunks(player, request.chunkPositions);
     }
 
@@ -32,7 +33,7 @@ public final class ResyncProcessor {
         Vector3f position =
                 Vector3f.from((float) player.getX(), (float) player.getY(), (float) player.getZ());
         if (!session.shouldPublish(position)) return;
-        Packets.PositionAck packet = new Packets.PositionAck();
+        PlayerPositionAckPacket packet = new PlayerPositionAckPacket();
         packet.transitionId = session.transitionId();
         packet.position = position;
         player.sendPacket(packet);

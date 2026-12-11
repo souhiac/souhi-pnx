@@ -26,6 +26,7 @@ The repository's `transport-pnx` dependency resolves to the same PNX 3.0.6 sourc
 ## Architecture
 
 - `PacketCodecRegistry` registers all eight shared packet serializers with the native Cloudburst codec.
+- `protocol/` keeps each shared packet in its own class; `protocol/action/` gives each action payload its own type and codec.
 - `PacketCodecInstaller` extends the negotiated player codec during `PlayerLoginEvent`, before PNX sends `StartGame`, and preserves that connection's existing codec helper and registries.
 - `InternalPacketHandler` is the single ingress dispatcher for Souhi packets decoded through PNX's `PacketReceiveEvent`.
 - `BackendSession` owns per-player permission attachments, action sequence, transition barrier and snapshot state.
@@ -81,3 +82,13 @@ The distributable is `build/libs/souhi-pnx.jar`. The formatter uses the four-spa
 ## License
 
 SouhiPNX is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Code layout
+
+```text
+src/main/java/dev/souhi/pnx/
+├── protocol/       One class per internal packet, with its serializer
+│   └── action/     Typed action payloads and their codecs
+├── handler/        Packet dispatch and PNX backend processing
+└── session/        Per-player permissions, action ordering, and transition state
+```

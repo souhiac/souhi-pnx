@@ -1,6 +1,10 @@
 package dev.souhi.pnx.handler;
 
-import dev.souhi.pnx.protocol.Packets;
+import dev.souhi.pnx.protocol.ActionPacket;
+import dev.souhi.pnx.protocol.PermissionPacket;
+import dev.souhi.pnx.protocol.PlayerResyncPacket;
+import dev.souhi.pnx.protocol.PlayerWorldReadyPacket;
+import dev.souhi.pnx.protocol.TeleportPacket;
 import dev.souhi.pnx.session.BackendSession;
 import dev.souhi.pnx.session.SessionRegistry;
 import org.powernukkitx.Player;
@@ -41,20 +45,20 @@ public final class InternalPacketHandler implements Listener {
         if (player == null) return;
         BackendSession session = sessions.getOrCreate(player);
         Object packet = event.getPacket();
-        if (packet instanceof Packets.Action action) {
+        if (packet instanceof ActionPacket action) {
             actions.enqueue(player, action);
-        } else if (packet instanceof Packets.Permission permission) {
+        } else if (packet instanceof PermissionPacket permission) {
             schedule(player, () -> session.updatePermissions(player, permission, plugin));
-        } else if (packet instanceof Packets.Teleport teleport) {
+        } else if (packet instanceof TeleportPacket teleport) {
             schedule(player, () -> applyTeleport(player, teleport));
-        } else if (packet instanceof Packets.WorldReady ready) {
+        } else if (packet instanceof PlayerWorldReadyPacket ready) {
             schedule(player, () -> transitions.onWorldReady(player, session, ready));
-        } else if (packet instanceof Packets.Resync request) {
+        } else if (packet instanceof PlayerResyncPacket request) {
             schedule(
                     player,
                     () -> {
                         resync.process(player, session, request);
-                        if ((request.flags & Packets.Resync.PLAYER_STATE) != 0)
+                        if ((request.flags & PlayerResyncPacket.PLAYER_STATE) != 0)
                             resync.publishSnapshot(player, session);
                     });
         }
@@ -65,7 +69,7 @@ public final class InternalPacketHandler implements Listener {
         sessions.remove(event.getPlayer());
     }
 
-    private void applyTeleport(Player player, Packets.Teleport packet) {
+    private void applyTeleport(Player player, TeleportPacket packet) {
         if (!finite(
                 packet.position.getX(),
                 packet.position.getY(),

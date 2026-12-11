@@ -1,6 +1,5 @@
 package dev.souhi.pnx.protocol;
 
-import dev.souhi.pnx.protocol.Packets.*;
 import java.util.ArrayList;
 import java.util.List;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodec;
@@ -15,52 +14,52 @@ public final class PacketCodecRegistry {
     private final List<Registration<?>> registrations =
             List.of(
                     new Registration<>(
-                            Permission.class,
-                            Permission::new,
-                            new PacketSerializers.PermissionCodec(),
-                            Packets.PERMISSIONS,
+                            PermissionPacket.class,
+                            PermissionPacket::new,
+                            new PermissionPacket.Serializer(),
+                            PermissionPacket.ID,
                             PacketRecipient.SERVER),
                     new Registration<>(
-                            Teleport.class,
-                            Teleport::new,
-                            new PacketSerializers.TeleportCodec(),
-                            Packets.TELEPORT,
+                            TeleportPacket.class,
+                            TeleportPacket::new,
+                            new TeleportPacket.Serializer(),
+                            TeleportPacket.ID,
                             PacketRecipient.SERVER),
                     new Registration<>(
-                            Action.class,
-                            Action::new,
-                            new PacketSerializers.ActionCodec(),
-                            Packets.ACTION,
+                            ActionPacket.class,
+                            ActionPacket::new,
+                            new ActionPacket.Serializer(),
+                            ActionPacket.ID,
                             PacketRecipient.SERVER),
                     new Registration<>(
-                            ChangeWorld.class,
-                            ChangeWorld::new,
-                            new PacketSerializers.ChangeWorldCodec(),
-                            Packets.CHANGE_WORLD,
+                            PlayerChangeWorldPacket.class,
+                            PlayerChangeWorldPacket::new,
+                            new PlayerChangeWorldPacket.Serializer(),
+                            PlayerChangeWorldPacket.ID,
                             PacketRecipient.CLIENT),
                     new Registration<>(
-                            WorldReady.class,
-                            WorldReady::new,
-                            new PacketSerializers.WorldReadyCodec(),
-                            Packets.WORLD_READY,
+                            PlayerWorldReadyPacket.class,
+                            PlayerWorldReadyPacket::new,
+                            new PlayerWorldReadyPacket.Serializer(),
+                            PlayerWorldReadyPacket.ID,
                             PacketRecipient.BOTH),
                     new Registration<>(
-                            PositionAck.class,
-                            PositionAck::new,
-                            new PacketSerializers.PositionAckCodec(),
-                            Packets.POSITION_ACK,
+                            PlayerPositionAckPacket.class,
+                            PlayerPositionAckPacket::new,
+                            new PlayerPositionAckPacket.Serializer(),
+                            PlayerPositionAckPacket.ID,
                             PacketRecipient.CLIENT),
                     new Registration<>(
-                            Resync.class,
-                            Resync::new,
-                            new PacketSerializers.ResyncCodec(),
-                            Packets.RESYNC,
+                            PlayerResyncPacket.class,
+                            PlayerResyncPacket::new,
+                            new PlayerResyncPacket.Serializer(),
+                            PlayerResyncPacket.ID,
                             PacketRecipient.SERVER),
                     new Registration<>(
-                            ActionResults.class,
-                            ActionResults::new,
-                            new PacketSerializers.ActionResultsCodec(),
-                            Packets.ACTION_RESULTS,
+                            PlayerActionResultsPacket.class,
+                            PlayerActionResultsPacket::new,
+                            new PlayerActionResultsPacket.Serializer(),
+                            PlayerActionResultsPacket.ID,
                             PacketRecipient.CLIENT));
 
     public BedrockCodec extend(BedrockCodec current, BedrockCodecHelper helper) {

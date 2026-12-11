@@ -1,6 +1,7 @@
 package dev.souhi.pnx.handler;
 
-import dev.souhi.pnx.protocol.Packets;
+import dev.souhi.pnx.protocol.PlayerChangeWorldPacket;
+import dev.souhi.pnx.protocol.PlayerWorldReadyPacket;
 import dev.souhi.pnx.session.BackendSession;
 import dev.souhi.pnx.session.SessionRegistry;
 import org.cloudburstmc.math.vector.Vector3f;
@@ -49,9 +50,9 @@ public final class WorldTransitionManager implements Listener {
                         plugin, () -> rollbackAfterTimeout(player, session, transitionId), 100);
     }
 
-    public void onWorldReady(Player player, BackendSession session, Packets.WorldReady packet) {
+    public void onWorldReady(Player player, BackendSession session, PlayerWorldReadyPacket packet) {
         if (packet.acknowledged || !session.completeTransition(packet.transitionId)) return;
-        Packets.WorldReady confirmation = new Packets.WorldReady();
+        PlayerWorldReadyPacket confirmation = new PlayerWorldReadyPacket();
         confirmation.transitionId = packet.transitionId;
         confirmation.acknowledged = true;
         player.sendPacket(confirmation);
@@ -59,7 +60,7 @@ public final class WorldTransitionManager implements Listener {
 
     public void sendWorldChange(Player player, BackendSession session) {
         Level level = player.getLevel();
-        Packets.ChangeWorld packet = new Packets.ChangeWorld();
+        PlayerChangeWorldPacket packet = new PlayerChangeWorldPacket();
         packet.transitionId = session.transitionId();
         packet.worldId = level.getFolderName();
         packet.dimension = level.getDimension();

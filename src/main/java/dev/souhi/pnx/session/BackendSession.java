@@ -1,6 +1,7 @@
 package dev.souhi.pnx.session;
 
-import dev.souhi.pnx.protocol.Packets;
+import dev.souhi.pnx.protocol.ActionPacket;
+import dev.souhi.pnx.protocol.PermissionPacket;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -12,7 +13,7 @@ public final class BackendSession {
     private final UUID playerId;
     private final ConcurrentMap<String, PermissionAttachment> permissionAttachments =
             new ConcurrentHashMap<>();
-    private final java.util.concurrent.ConcurrentLinkedQueue<Packets.Action> actionQueue =
+    private final java.util.concurrent.ConcurrentLinkedQueue<ActionPacket> actionQueue =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
     private long lastActionId;
     private long transitionId;
@@ -52,11 +53,11 @@ public final class BackendSession {
         restoringTransition = value;
     }
 
-    public void enqueueAction(Packets.Action action) {
+    public void enqueueAction(ActionPacket action) {
         actionQueue.add(action);
     }
 
-    public Packets.Action pollAction() {
+    public ActionPacket pollAction() {
         return actionQueue.poll();
     }
 
@@ -64,7 +65,7 @@ public final class BackendSession {
         return !actionQueue.isEmpty();
     }
 
-    public boolean isStaleAction(Packets.Action action) {
+    public boolean isStaleAction(ActionPacket action) {
         if (action.actionId <= lastActionId) return true;
         lastActionId = action.actionId;
         return transitionPending || action.transitionId != transitionId;
@@ -125,7 +126,7 @@ public final class BackendSession {
     }
 
     public void updatePermissions(
-            Player player, Packets.Permission packet, org.powernukkitx.plugin.Plugin plugin) {
+            Player player, PermissionPacket packet, org.powernukkitx.plugin.Plugin plugin) {
         if (!packet.uuid.equals(playerId.toString())) return;
         switch (packet.type) {
             case UPDATE -> {

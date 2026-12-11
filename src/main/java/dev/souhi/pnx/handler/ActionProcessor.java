@@ -1,6 +1,17 @@
 package dev.souhi.pnx.handler;
 
-import dev.souhi.pnx.protocol.Packets;
+import dev.souhi.pnx.protocol.ActionPacket;
+import dev.souhi.pnx.protocol.PlayerActionResultsPacket;
+import dev.souhi.pnx.protocol.PlayerActionResultsPacket.ActionResult;
+import dev.souhi.pnx.protocol.PlayerActionResultsPacket.ResultStatus;
+import dev.souhi.pnx.protocol.action.Action;
+import dev.souhi.pnx.protocol.action.AttackAction;
+import dev.souhi.pnx.protocol.action.Hand;
+import dev.souhi.pnx.protocol.action.HotbarAction;
+import dev.souhi.pnx.protocol.action.InteractBlockAction;
+import dev.souhi.pnx.protocol.action.InteractEntityAction;
+import dev.souhi.pnx.protocol.action.ReleaseItemAction;
+import dev.souhi.pnx.protocol.action.UseItemAction;
 import dev.souhi.pnx.session.BackendSession;
 import dev.souhi.pnx.session.SessionRegistry;
 import java.util.ArrayList;
@@ -38,24 +49,24 @@ public final class ActionProcessor {
         this.sessions = sessions;
     }
 
-    public void enqueue(Player player, Packets.Action packet) {
+    public void enqueue(Player player, ActionPacket packet) {
         BackendSession session = sessions.getOrCreate(player);
         session.enqueueAction(packet);
         player.getServer().getScheduler().scheduleTask(plugin, () -> drain(player, session));
     }
 
     private void drain(Player player, BackendSession session) {
-        List<Packets.ActionResult> results = new ArrayList<>();
-        Packets.Action action;
+        List<ActionResult> results = new ArrayList<>();
+        ActionPacket action;
         while ((action = session.pollAction()) != null) {
-            Packets.ResultStatus status;
+            ResultStatus status;
             if (session.isStaleAction(action)) {
-                status = Packets.ResultStatus.STALE;
+                status = ResultStatus.STALE;
             } else {
                 status = process(player, action.action);
             }
-            results.add(new Packets.ActionResult(action.actionId, action.transitionId, status));
-            if (results.size() == Packets.ActionResults.MAX_RESULTS) {
+            results.add(new ActionResult(action.actionId, action.transitionId, status));
+            if (results.size() == PlayerActionResultsPacket.MAX_RESULTS) {
                 sendResultsLater(player, results);
                 results = new ArrayList<>();
             }
@@ -63,23 +74,22 @@ public final class ActionProcessor {
         if (!results.isEmpty()) sendResultsLater(player, results);
     }
 
-    private Packets.ResultStatus process(Player player, Packets.ActionData action) {
-        if (action == null) return Packets.ResultStatus.REJECTED;
-        if (action instanceof Packets.Hotbar hotbar) {
-            if (!player.getInventory().isHotbarSlot(hotbar.slot()))
-                return Packets.ResultStatus.REJECTED;
+    private ResultStatus process(Player player, Action action) {
+        if (action == null) return ResultStatus.REJECTED;
+        if (action instanceof HotbarAction hotbar) {
+            if (!player.getInventory().isHotbarSlot(hotbar.slot())) return ResultStatus.REJECTED;
             PlayerHotbarPacket packet = new PlayerHotbarPacket();
             packet.setSelectedSlot(hotbar.slot());
             packet.setContainerID(ContainerId.INVENTORY);
             packet.setShouldSelectSlot(true);
             enqueueNative(player, packet);
-            return Packets.ResultStatus.APPLIED;
+            return ResultStatus.APPLIED;
         }
-        if (action instanceof Packets.Attack attack) {
+        if (action instanceof AttackAction attack) {
             if (!validMainHand(player, attack.hotbarSlot(), attack.hand()))
-                return Packets.ResultStatus.REJECTED;
+                return ResultStatus.REJECTED;
             Entity target = player.getLevel().getEntity(attack.runtimeEntityId());
-            if (target == null) return Packets.ResultStatus.REJECTED;
+            if (target == null) return ResultStatus.REJECTED;
             return enqueueActorUse(
                     player,
                     attack.runtimeEntityId(),
@@ -88,11 +98,11 @@ public final class ActionProcessor {
                     serverPosition(player),
                     targetPosition(target));
         }
-        if (action instanceof Packets.InteractEntity interact) {
+        if (action instanceof InteractEntityAction interact) {
             if (!validMainHand(player, interact.hotbarSlot(), interact.hand()))
-                return Packets.ResultStatus.REJECTED;
+                return ResultStatus.REJECTED;
             Entity target = player.getLevel().getEntity(interact.runtimeEntityId());
-            if (target == null) return Packets.ResultStatus.REJECTED;
+            if (target == null) return ResultStatus.REJECTED;
             return enqueueActorUse(
                     player,
                     interact.runtimeEntityId(),
@@ -101,9 +111,8 @@ public final class ActionProcessor {
                     serverPosition(player),
                     targetPosition(target));
         }
-        if (action instanceof Packets.UseItem use) {
-            if (!validMainHand(player, use.hotbarSlot(), use.hand()))
-                return Packets.ResultStatus.REJECTED;
+        if (action instanceof UseItemAction use) {
+            if (!validMainHand(player, use.hotbarSlot(), use.hand())) return ResultStatus.REJECTED;
             ItemUseInventoryTransaction data = new ItemUseInventoryTransaction();
             data.setActionType(ItemUseActionType.USE);
             data.setTriggerType(ItemUseTriggerType.PLAYER_INPUT);
@@ -117,18 +126,17 @@ public final class ActionProcessor {
             data.setClientInteractPrediction(ItemUsePredictedResult.FAILURE);
             data.setClientCooldownState(ItemUseClientCooldownState.OFF);
             enqueueTransaction(player, data);
-            return Packets.ResultStatus.PROCESSED;
+            return ResultStatus.PROCESSED;
         }
-        if (action instanceof Packets.InteractBlock use) {
-            if (!validMainHand(player, use.hotbarSlot(), use.hand()))
-                return Packets.ResultStatus.REJECTED;
+        if (action instanceof InteractBlockAction use) {
+            if (!validMainHand(player, use.hotbarSlot(), use.hand())) return ResultStatus.REJECTED;
             if (player.getLevel()
                             .getChunkIfLoaded(
                                     use.blockPosition().getX() >> 4,
                                     use.blockPosition().getZ() >> 4)
-                    == null) return Packets.ResultStatus.REJECTED;
+                    == null) return ResultStatus.REJECTED;
             Vector3f contact = faceCenter(use.blockPosition(), use.blockFace());
-            if (contact == null) return Packets.ResultStatus.REJECTED;
+            if (contact == null) return ResultStatus.REJECTED;
             ItemUseInventoryTransaction data = new ItemUseInventoryTransaction();
             data.setActionType(ItemUseActionType.PLACE);
             data.setTriggerType(ItemUseTriggerType.PLAYER_INPUT);
@@ -142,13 +150,13 @@ public final class ActionProcessor {
             data.setClientInteractPrediction(ItemUsePredictedResult.FAILURE);
             data.setClientCooldownState(ItemUseClientCooldownState.OFF);
             enqueueTransaction(player, data);
-            return Packets.ResultStatus.PROCESSED;
+            return ResultStatus.PROCESSED;
         }
-        if (action instanceof Packets.ReleaseItem release) {
+        if (action instanceof ReleaseItemAction release) {
             if (!validMainHand(player, release.hotbarSlot(), release.hand()))
-                return Packets.ResultStatus.REJECTED;
+                return ResultStatus.REJECTED;
             ItemReleaseActionType type = ItemReleaseActionType.from(release.actionType());
-            if (type == null) return Packets.ResultStatus.REJECTED;
+            if (type == null) return ResultStatus.REJECTED;
             ItemReleaseInventoryTransaction data = new ItemReleaseInventoryTransaction();
             data.setActionType(type);
             data.setSlot(release.hotbarSlot());
@@ -158,12 +166,12 @@ public final class ActionProcessor {
             InventoryTransactionPacket packet = new InventoryTransactionPacket();
             packet.setTransaction(data);
             enqueueNative(player, packet);
-            return Packets.ResultStatus.PROCESSED;
+            return ResultStatus.PROCESSED;
         }
-        return Packets.ResultStatus.REJECTED;
+        return ResultStatus.REJECTED;
     }
 
-    private Packets.ResultStatus enqueueActorUse(
+    private ResultStatus enqueueActorUse(
             Player player,
             long targetId,
             int slot,
@@ -182,11 +190,11 @@ public final class ActionProcessor {
         InventoryTransactionPacket packet = new InventoryTransactionPacket();
         packet.setTransaction(data);
         enqueueNative(player, packet);
-        return Packets.ResultStatus.PROCESSED;
+        return ResultStatus.PROCESSED;
     }
 
-    private static boolean validMainHand(Player player, int slot, Packets.Hand hand) {
-        return hand == Packets.Hand.MAIN_HAND && player.getInventory().isHotbarSlot(slot);
+    private static boolean validMainHand(Player player, int slot, Hand hand) {
+        return hand == Hand.MAIN_HAND && player.getInventory().isHotbarSlot(slot);
     }
 
     private static Vector3f serverPosition(Player player) {
@@ -226,14 +234,14 @@ public final class ActionProcessor {
         new PlayerHandle(player).handlePacket(packet);
     }
 
-    private void sendResultsLater(Player player, List<Packets.ActionResult> results) {
-        List<Packets.ActionResult> batch = List.copyOf(results);
+    private void sendResultsLater(Player player, List<ActionResult> results) {
+        List<ActionResult> batch = List.copyOf(results);
         ServerScheduler scheduler = player.getServer().getScheduler();
         scheduler.scheduleDelayedTask(
                 plugin,
                 () -> {
                     if (!player.isOnline()) return;
-                    Packets.ActionResults packet = new Packets.ActionResults();
+                    PlayerActionResultsPacket packet = new PlayerActionResultsPacket();
                     packet.results.addAll(batch);
                     player.sendPacket(packet);
                 },
