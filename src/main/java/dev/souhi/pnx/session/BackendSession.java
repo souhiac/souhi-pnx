@@ -19,7 +19,6 @@ public final class BackendSession {
     private long transitionId;
     private boolean transitionPending;
     private long transitionDeadlineTick;
-    private long lastResyncTick = Long.MIN_VALUE;
     private org.powernukkitx.level.Location previousLocation;
     private org.powernukkitx.level.Level previousLevel;
     private org.cloudburstmc.math.vector.Vector3f lastSnapshot;
@@ -111,12 +110,6 @@ public final class BackendSession {
 
     public void abortTransition(long expectedId) {
         if (transitionId == expectedId) completeTransition(expectedId);
-    }
-
-    public boolean allowResync(long currentTick) {
-        if (lastResyncTick != Long.MIN_VALUE && currentTick - lastResyncTick < 10) return false;
-        lastResyncTick = currentTick;
-        return true;
     }
 
     public boolean shouldPublish(org.cloudburstmc.math.vector.Vector3f current) {

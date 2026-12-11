@@ -3,6 +3,8 @@ package dev.souhi.pnx.handler;
 import dev.souhi.pnx.protocol.PlayerPositionAckPacket;
 import dev.souhi.pnx.protocol.PlayerResyncPacket;
 import dev.souhi.pnx.session.BackendSession;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import org.cloudburstmc.math.vector.Vector2i;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -14,23 +16,16 @@ import org.powernukkitx.math.Vector3;
 /** Runs bounded resynchronization through PNX's own player, block, and chunk APIs. */
 public final class ResyncProcessor {
     public int process(Player player, BackendSession session, PlayerResyncPacket request) {
-        long tick = player.getServer().getTickLong();
-        if (session.transitionPending() || request.transitionId != session.transitionId()) return 0;
+        if (request.transitionId != session.transitionId()) return 0;
 
         int flags = request.flags;
-        int throttledFlags = flags & ~PlayerResyncPacket.BLOCKS;
-        if (throttledFlags != 0 && !session.allowResync(tick)) {
-            flags &= PlayerResyncPacket.BLOCKS;
-        }
         if (flags == 0) return 0;
 
         if ((flags & PlayerResyncPacket.INVENTORY) != 0) player.syncInventory();
         if ((flags & PlayerResyncPacket.ATTRIBUTES) != 0) player.syncAttributes();
         if ((flags & PlayerResyncPacket.PLAYER_STATE) != 0) player.sendData(player);
-        if ((flags & PlayerResyncPacket.BLOCKS) != 0)
-            resyncBlocks(player, request.blockPositions);
-        if ((flags & PlayerResyncPacket.CHUNKS) != 0)
-            resyncChunks(player, request.chunkPositions);
+        if ((flags & PlayerResyncPacket.BLOCKS) != 0) resyncBlocks(player, request.blockPositions);
+        if ((flags & PlayerResyncPacket.CHUNKS) != 0) resyncChunks(player, request.chunkPositions);
         return flags;
     }
 
@@ -47,7 +42,27 @@ public final class ResyncProcessor {
 
     private static void resyncBlocks(Player player, java.util.List<Vector3i> positions) {
         Level level = player.getLevel();
-        for (Vector3i position : positions) {
+        Set<Vector3i> nearby = new LinkedHashSet<>();
+        int[][] offsets = {
+            {0, 0, 0},
+            {1, 0, 0},
+            {-1, 0, 0},
+            {0, 1, 0},
+            {0, -1, 0},
+            {0, 0, 1},
+            {0, 0, -1}
+        };
+        for (Vector3i requested : positions) {
+            for (int[] offset : offsets) {
+                nearby.add(
+                        Vector3i.from(
+                                requested.getX() + offset[0],
+                                requested.getY() + offset[1],
+                                requested.getZ() + offset[2]));
+            }
+        }
+
+        for (Vector3i position : nearby) {
             if (distanceSquared(player, position.getX(), position.getY(), position.getZ())
                     > 64 * 64) continue;
             if (level.getChunkIfLoaded(position.getX() >> 4, position.getZ() >> 4) == null)

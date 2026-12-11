@@ -135,8 +135,9 @@ public final class ActionProcessor {
                                     use.blockPosition().getX() >> 4,
                                     use.blockPosition().getZ() >> 4)
                     == null) return ResultStatus.REJECTED;
-            Vector3f contact = faceCenter(use.blockPosition(), use.blockFace());
-            if (contact == null) return ResultStatus.REJECTED;
+            ItemUsePredictedResult[] predictions = ItemUsePredictedResult.values();
+            if (use.predictedResult() < 0 || use.predictedResult() >= predictions.length)
+                return ResultStatus.REJECTED;
             ItemUseInventoryTransaction data = new ItemUseInventoryTransaction();
             data.setActionType(ItemUseActionType.PLACE);
             data.setTriggerType(ItemUseTriggerType.PLAYER_INPUT);
@@ -145,9 +146,9 @@ public final class ActionProcessor {
             data.setSlot(use.hotbarSlot());
             data.setHand(HandSlot.MAINHAND);
             data.setItem(player.getInventory().getItem(use.hotbarSlot()).toNetwork());
-            data.setFromPosition(serverPosition(player));
-            data.setClickPosition(contact);
-            data.setClientInteractPrediction(ItemUsePredictedResult.FAILURE);
+            data.setFromPosition(use.playerPosition());
+            data.setClickPosition(use.clickPosition());
+            data.setClientInteractPrediction(predictions[use.predictedResult()]);
             data.setClientCooldownState(ItemUseClientCooldownState.OFF);
             enqueueTransaction(player, data);
             return ResultStatus.PROCESSED;
@@ -203,21 +204,6 @@ public final class ActionProcessor {
 
     private static Vector3f targetPosition(Entity target) {
         return Vector3f.from((float) target.getX(), (float) target.getY(), (float) target.getZ());
-    }
-
-    private static Vector3f faceCenter(Vector3i position, int face) {
-        float x = position.getX() + 0.5f;
-        float y = position.getY() + 0.5f;
-        float z = position.getZ() + 0.5f;
-        return switch (face) {
-            case 0 -> Vector3f.from(x, position.getY(), z);
-            case 1 -> Vector3f.from(x, position.getY() + 1, z);
-            case 2 -> Vector3f.from(x, y, position.getZ());
-            case 3 -> Vector3f.from(x, y, position.getZ() + 1);
-            case 4 -> Vector3f.from(position.getX(), y, z);
-            case 5 -> Vector3f.from(position.getX() + 1, y, z);
-            default -> null;
-        };
     }
 
     private void enqueueTransaction(
