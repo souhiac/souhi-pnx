@@ -57,8 +57,8 @@ public final class InternalPacketHandler implements Listener {
             schedule(
                     player,
                     () -> {
-                        resync.process(player, session, request);
-                        if ((request.flags & PlayerResyncPacket.PLAYER_STATE) != 0)
+                        int syncedFlags = resync.process(player, session, request);
+                        if ((syncedFlags & PlayerResyncPacket.PLAYER_STATE) != 0)
                             resync.publishSnapshot(player, session);
                     });
         }

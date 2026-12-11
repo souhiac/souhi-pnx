@@ -13,19 +13,25 @@ import org.powernukkitx.math.Vector3;
 
 /** Runs bounded resynchronization through PNX's own player, block, and chunk APIs. */
 public final class ResyncProcessor {
-    public void process(Player player, BackendSession session, PlayerResyncPacket request) {
+    public int process(Player player, BackendSession session, PlayerResyncPacket request) {
         long tick = player.getServer().getTickLong();
-        if (session.transitionPending()
-                || request.transitionId != session.transitionId()
-                || !session.allowResync(tick)) return;
+        if (session.transitionPending() || request.transitionId != session.transitionId()) return 0;
 
-        if ((request.flags & PlayerResyncPacket.INVENTORY) != 0) player.syncInventory();
-        if ((request.flags & PlayerResyncPacket.ATTRIBUTES) != 0) player.syncAttributes();
-        if ((request.flags & PlayerResyncPacket.PLAYER_STATE) != 0) player.sendData(player);
-        if ((request.flags & PlayerResyncPacket.BLOCKS) != 0)
+        int flags = request.flags;
+        int throttledFlags = flags & ~PlayerResyncPacket.BLOCKS;
+        if (throttledFlags != 0 && !session.allowResync(tick)) {
+            flags &= PlayerResyncPacket.BLOCKS;
+        }
+        if (flags == 0) return 0;
+
+        if ((flags & PlayerResyncPacket.INVENTORY) != 0) player.syncInventory();
+        if ((flags & PlayerResyncPacket.ATTRIBUTES) != 0) player.syncAttributes();
+        if ((flags & PlayerResyncPacket.PLAYER_STATE) != 0) player.sendData(player);
+        if ((flags & PlayerResyncPacket.BLOCKS) != 0)
             resyncBlocks(player, request.blockPositions);
-        if ((request.flags & PlayerResyncPacket.CHUNKS) != 0)
+        if ((flags & PlayerResyncPacket.CHUNKS) != 0)
             resyncChunks(player, request.chunkPositions);
+        return flags;
     }
 
     public void publishSnapshot(Player player, BackendSession session) {
