@@ -2,120 +2,102 @@ package dev.souhi.pnx.session;
 
 import dev.souhi.pnx.protocol.ActionPacket;
 import dev.souhi.pnx.protocol.PermissionPacket;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.permission.PermissionAttachment;
 
 /** Owns backend state for one online player; packet handlers remain stateless. */
 public final class BackendSession {
     private final UUID playerId;
+    private final CommandPermissions commandPermissions = new CommandPermissions();
     private final ConcurrentMap<String, PermissionAttachment> permissionAttachments =
             new ConcurrentHashMap<>();
-    private final java.util.concurrent.ConcurrentLinkedQueue<ActionPacket> actionQueue =
-            new java.util.concurrent.ConcurrentLinkedQueue<>();
     private long lastActionId;
-    private long transitionId;
+    private final IdentityHashMap<InventoryTransactionPacket, ActionPacket> transactions =
+            new IdentityHashMap<>();
+    private volatile long transitionId;
+    private int levelId;
     private boolean transitionPending;
-    private long transitionDeadlineTick;
-    private org.powernukkitx.level.Location previousLocation;
-    private org.powernukkitx.level.Level previousLevel;
-    private org.cloudburstmc.math.vector.Vector3f lastSnapshot;
-    private boolean restoringTransition;
+    private long announcedAt;
+    private Vector3f lastSnapshot;
 
     public BackendSession(Player player) {
-        this.playerId = player.getUniqueId();
+        this(player.getUniqueId(), player.getLevel().getId());
     }
 
-    public UUID playerId() {
-        return playerId;
+    BackendSession(UUID playerId, int levelId) {
+        this.playerId = playerId;
+        this.levelId = levelId;
     }
 
     public long transitionId() {
         return transitionId;
     }
 
+    public boolean inLevel(int currentLevelId) {
+        return levelId == currentLevelId;
+    }
+
     public boolean transitionPending() {
         return transitionPending;
     }
 
-    public long transitionDeadlineTick() {
-        return transitionDeadlineTick;
+    // A transfer can end the proxy's wait before PNX drains the old native packet.
+    public void track(InventoryTransactionPacket transaction, ActionPacket action) {
+        transactions.put(transaction, action);
     }
 
-    public boolean restoringTransition() {
-        return restoringTransition;
+    public ActionPacket pending(InventoryTransactionPacket packet) {
+        return transactions.get(packet);
     }
 
-    public void restoringTransition(boolean value) {
-        restoringTransition = value;
+    public ActionPacket take(InventoryTransactionPacket packet) {
+        return transactions.remove(packet);
     }
 
-    public void enqueueAction(ActionPacket action) {
-        actionQueue.add(action);
-    }
-
-    public ActionPacket pollAction() {
-        return actionQueue.poll();
-    }
-
-    public boolean hasActions() {
-        return !actionQueue.isEmpty();
-    }
-
-    public boolean isStaleAction(ActionPacket action) {
-        if (action.actionId <= lastActionId) return true;
-        lastActionId = action.actionId;
-        return transitionPending || action.transitionId != transitionId;
-    }
-
-    public long beginTransition(Player player, org.powernukkitx.level.Level origin) {
-        if (!transitionPending) {
-            previousLocation = player.getLocation().clone();
-            previousLevel = origin;
-        }
-        transitionPending = true;
-        transitionId++;
-        transitionDeadlineTick = player.getServer().getTickLong() + 100;
-        lastSnapshot = null;
-        return transitionId;
-    }
-
-    public boolean completeTransition(long receivedTransitionId) {
-        if (receivedTransitionId != transitionId) return false;
-        transitionPending = false;
-        previousLocation = null;
-        previousLevel = null;
+    public boolean acceptActionId(long id) {
+        if (id <= lastActionId) return false;
+        lastActionId = id;
         return true;
     }
 
-    public org.powernukkitx.level.Location previousLocation() {
-        return previousLocation;
-    }
-
-    public org.powernukkitx.level.Level previousLevel() {
-        return previousLevel;
-    }
-
-    public long beginRollback(long tick) {
-        transitionPending = true;
-        previousLocation = null;
-        previousLevel = null;
+    public void announced(int currentLevelId, long now) {
+        levelId = currentLevelId;
         transitionId++;
-        transitionDeadlineTick = tick + 100;
+        transitionPending = true;
+        announcedAt = now;
         lastSnapshot = null;
-        return transitionId;
     }
 
-    public void abortTransition(long expectedId) {
-        if (transitionId == expectedId) completeTransition(expectedId);
+    public boolean expired(long now) {
+        return transitionPending && now - announcedAt >= 20_000_000_000L;
     }
 
-    public boolean shouldPublish(org.cloudburstmc.math.vector.Vector3f current) {
-        if (transitionPending || current.equals(lastSnapshot)) return false;
+    public boolean matchesWorld(long id, int currentLevelId) {
+        return id == transitionId && inLevel(currentLevelId);
+    }
+
+    public void completeTransition() {
+        transitionPending = false;
+    }
+
+    public boolean shouldPublish(Vector3f current, boolean force) {
+        if (transitionPending || (!force && current.equals(lastSnapshot))) return false;
         lastSnapshot = current;
         return true;
+    }
+
+    public void publishPermissions(Player player, List<String> names) {
+        PermissionPacket update =
+                commandPermissions.update(
+                        playerId, names, player::hasPermission, player::isPermissionSet);
+        if (update != null && player.sendPacketImmediately(update)) commandPermissions.sent(update);
     }
 
     public void updatePermissions(
@@ -148,10 +130,8 @@ public final class BackendSession {
     public void clear(Player player) {
         permissionAttachments.values().forEach(player::removeAttachment);
         permissionAttachments.clear();
-        actionQueue.clear();
+        transactions.clear();
         transitionPending = false;
-        previousLocation = null;
-        previousLevel = null;
     }
 
     private void removePermissionAttachment(Player player, String key) {

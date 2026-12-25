@@ -11,9 +11,10 @@ import org.powernukkitx.Player;
 import org.powernukkitx.event.EventHandler;
 import org.powernukkitx.event.EventPriority;
 import org.powernukkitx.event.Listener;
+import org.powernukkitx.event.player.PlayerJoinEvent;
 import org.powernukkitx.event.player.PlayerQuitEvent;
 import org.powernukkitx.event.server.PacketReceiveEvent;
-import org.powernukkitx.level.Location;
+import org.powernukkitx.math.Vector3;
 import org.powernukkitx.plugin.Plugin;
 
 /** Single entry point for Souhi packets decoded by PNX's native network pipeline. */
@@ -43,25 +44,36 @@ public final class InternalPacketHandler implements Listener {
         event.setCancelled();
         Player player = event.getPlayer();
         if (player == null) return;
-        BackendSession session = sessions.getOrCreate(player);
+        BackendSession session = sessions.get(player);
+        if (session == null) return;
         Object packet = event.getPacket();
-        if (packet instanceof ActionPacket action) {
-            actions.enqueue(player, action);
-        } else if (packet instanceof PermissionPacket permission) {
-            schedule(player, () -> session.updatePermissions(player, permission, plugin));
-        } else if (packet instanceof TeleportPacket teleport) {
-            schedule(player, () -> applyTeleport(player, teleport));
-        } else if (packet instanceof PlayerWorldReadyPacket ready) {
-            schedule(player, () -> transitions.onWorldReady(player, session, ready));
-        } else if (packet instanceof PlayerResyncPacket request) {
-            schedule(
-                    player,
-                    () -> {
-                        int syncedFlags = resync.process(player, session, request);
-                        if ((syncedFlags & PlayerResyncPacket.PLAYER_STATE) != 0)
-                            resync.publishSnapshot(player, session);
-                    });
-        }
+        long receivedWorld = session.transitionId();
+        plugin.getServer()
+                .getScheduler()
+                .scheduleTask(
+                        plugin,
+                        () -> {
+                            if (!player.isOnline() || sessions.get(player) != session) return;
+                            if (packet instanceof ActionPacket action) {
+                                actions.process(player, session, action);
+                            } else if (packet instanceof PermissionPacket permission) {
+                                session.updatePermissions(player, permission, plugin);
+                            } else if (packet instanceof TeleportPacket teleport) {
+                                if (!session.transitionPending()
+                                        && session.matchesWorld(
+                                                receivedWorld, player.getLevel().getId()))
+                                    applyTeleport(player, session, teleport);
+                            } else if (packet instanceof PlayerWorldReadyPacket ready) {
+                                transitions.onWorldReady(player, session, ready);
+                            } else if (packet instanceof PlayerResyncPacket request) {
+                                resync.process(player, session, request);
+                            }
+                        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        sessions.getOrCreate(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -69,31 +81,18 @@ public final class InternalPacketHandler implements Listener {
         sessions.remove(event.getPlayer());
     }
 
-    private void applyTeleport(Player player, TeleportPacket packet) {
+    private void applyTeleport(Player player, BackendSession session, TeleportPacket packet) {
         if (!finite(
                 packet.position.getX(),
                 packet.position.getY(),
                 packet.position.getZ(),
                 packet.yaw,
                 packet.pitch)) return;
-        Location destination =
-                new Location(
-                        packet.position.getX(),
-                        packet.position.getY(),
-                        packet.position.getZ(),
-                        packet.yaw,
-                        packet.pitch,
-                        player.getLevel());
-        if (player.teleport(
-                destination,
-                org.powernukkitx.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN,
-                true)) {
-            resync.publishSnapshot(player, sessions.getOrCreate(player));
+        Vector3 destination = Vector3.fromNetwork(packet.position);
+        if (player.setPositionAndRotation(destination, packet.yaw, packet.pitch)) {
+            player.onGround = packet.onGround;
         }
-    }
-
-    private void schedule(Player player, Runnable task) {
-        player.getServer().getScheduler().scheduleTask(plugin, task);
+        resync.publishSnapshot(player, session, true);
     }
 
     private static boolean finite(float... values) {

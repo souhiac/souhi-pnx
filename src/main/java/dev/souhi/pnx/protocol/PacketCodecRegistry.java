@@ -18,7 +18,7 @@ public final class PacketCodecRegistry {
                             PermissionPacket::new,
                             new PermissionPacket.Serializer(),
                             PermissionPacket.ID,
-                            PacketRecipient.SERVER),
+                            PacketRecipient.BOTH),
                     new Registration<>(
                             TeleportPacket.class,
                             TeleportPacket::new,

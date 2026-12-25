@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.common.util.VarInts;
 
-public record AttackAction(long runtimeEntityId, int hotbarSlot, Hand hand) implements Action {
+public record AttackAction(long runtimeEntityId, int hotbarSlot, Hand hand) implements HandAction {
     public static final int ID = 1;
 
     @Override

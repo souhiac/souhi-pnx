@@ -6,7 +6,8 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.common.util.VarInts;
 
 public record InteractEntityAction(
-        long runtimeEntityId, int hotbarSlot, Hand hand, Vector3f clickPosition) implements Action {
+        long runtimeEntityId, int hotbarSlot, Hand hand, Vector3f clickPosition)
+        implements HandAction {
     public static final int ID = 2;
 
     @Override

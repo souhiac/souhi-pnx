@@ -7,7 +7,7 @@ import org.cloudburstmc.protocol.common.util.VarInts;
 
 public record UseItemAction(
         int hotbarSlot, Hand hand, Vector3f playerPosition, Vector3f clickPosition)
-        implements Action {
+        implements HandAction {
     public static final int ID = 3;
 
     @Override

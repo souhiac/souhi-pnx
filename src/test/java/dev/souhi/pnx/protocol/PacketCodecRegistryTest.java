@@ -30,6 +30,9 @@ class PacketCodecRegistryTest {
 
         BedrockCodec extended = registry.extend(nativeCodec, helper);
 
+        assertEquals(
+                org.cloudburstmc.protocol.bedrock.data.PacketRecipient.BOTH,
+                extended.getPacketDefinition(PermissionPacket.ID).getRecipient());
         assertTrue(registry.isInstalled(extended));
         assertFalse(registry.isInstalled(nativeCodec));
         assertEquals(nativeCodec.getProtocolVersion(), extended.getProtocolVersion());

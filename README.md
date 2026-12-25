@@ -31,11 +31,12 @@ The repository's `transport-pnx` dependency resolves to the same PNX 3.0.6 sourc
 - `PacketCodecInstaller` extends the negotiated player codec during `PlayerLoginEvent`, before PNX sends `StartGame`, and preserves that connection's existing codec helper and registries.
 - `InternalPacketHandler` is the single ingress dispatcher for Souhi packets decoded through PNX's `PacketReceiveEvent`.
 - `BackendSession` owns per-player permission attachments, action sequence, transition barrier and snapshot state.
-- `ActionProcessor` converts validated actions into native PNX packet types and submits them to `PlayerHandle`'s inbound FIFO. PNX retains its ordinary validation and gameplay handlers.
-- `ResyncProcessor` uses native inventory, attribute, block and chunk synchronization paths. Chunk responses are limited to loaded chunks already sent to that player.
-- `WorldTransitionManager` tracks level-change transitions, awaits `PlayerWorldReadyPacket`, publishes PNX position snapshots, and restores the previous level and location on timeout.
+- `ActionProcessor` checks slot selection with PNX's `equipItem` and tracks native transactions through packet events. A processed transaction means PNX dispatched it. Gameplay plugins may still cancel its effect.
+- `ResyncProcessor` refreshes abilities, adventure settings and position on explicit state requests, including when the player is stationary. Block updates include both layers.
+- `WorldTransitionManager` announces actual level changes and waits for the matching ready packet. It refreshes player state before confirming. The backend closes a stalled session after 20 seconds, allowing the proxy its 15-second deadline.
+- Operators and players with `souhi.admin` receive the declared Souhi command permissions, subject to explicit denials. No proxy-wide wildcard is granted.
 
-SouhiPNX does not implement anticheat checks. Client supplied item stacks, player positions and predicted interaction results are not used to construct native actions: item data and player positions come from PNX state, block contact points are derived from the requested face, and PNX performs its own reach, world, inventory and gameplay checks.
+Item stacks come from PNX. Item-use transactions retain finite interaction coordinates and placement predictions. PNX 3.0.6 and 3.0.8 read the main hand in their native transaction handler regardless of the hand flag. Offhand block placement uses the level placement API directly. Elytra boosts use the offhand rocket and the PNX interaction event. Other unsupported offhand actions are rejected without substituting the main hand.
 
 ## Protocol
 
@@ -43,7 +44,7 @@ All integer and vector fields use the existing Souhi binary encoding. `Teleport`
 
 | ID | Direction | Packet | Purpose |
 | --- | --- | --- | --- |
-| `0x1F8` | Proxy → PNX | Permissions | Add, update or remove proxy-managed permission attachments |
+| `0x1F8` | Both | Permissions | Publish effective Souhi command permissions to the proxy and receive proxy-managed attachments |
 | `0x1F9` | Proxy → PNX | Teleport | Apply an anticheat position correction through PNX teleport handling |
 | `0x1FA` | Proxy → PNX | Action | Submit a validated action through native PNX packet handlers |
 | `0x1FB` | PNX → Proxy | Change world | Publish the PNX level, position and transition ID |
@@ -74,7 +75,6 @@ The distributable is `build/libs/souhi-pnx.jar`. The formatter uses the four-spa
 
 ## Known limits
 
-- PNX 3.0.6's inventory transaction handlers read the main-hand inventory even though the wire packet carries a hand. SouhiPNX rejects offhand actions instead of advertising unsupported behavior or applying a main-hand fallback.
 - PNX's native inventory handlers do not expose an action-completion callback. Results indicate whether the action was accepted into the normal PNX processing path (`PROCESSED`) or rejected before submission; they do not claim that a cancellable gameplay event applied an effect.
 - PNX reports accepted player positions only. The protocol has no `inputTick` or `onGround` field in `PositionAck`; no synthetic ground-state assertion is sent.
 - Virtual containers are not managed by a parallel inventory system. Plugins can use PNX's ordinary `Player.addWindow(FakeInventory)` and `ItemStackRequestHandler` flow; this plugin does not add a virtual container implementation of its own.

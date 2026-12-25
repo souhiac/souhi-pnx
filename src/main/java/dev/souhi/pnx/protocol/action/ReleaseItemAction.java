@@ -6,7 +6,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodecHelper;
 import org.cloudburstmc.protocol.common.util.VarInts;
 
 public record ReleaseItemAction(int hotbarSlot, Hand hand, int actionType, Vector3f headPosition)
-        implements Action {
+        implements HandAction {
     public static final int ID = 5;
 
     @Override

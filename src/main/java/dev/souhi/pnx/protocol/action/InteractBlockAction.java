@@ -15,7 +15,7 @@ public record InteractBlockAction(
         Vector3f clickPosition,
         Vector3f playerPosition,
         int predictedResult)
-        implements Action {
+        implements HandAction {
     public static final int ID = 4;
 
     @Override
