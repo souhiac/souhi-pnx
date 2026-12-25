@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.souhi"
-version = "0.1.1"
+version = "0.1.2"
 description = "PowerNukkitX backend for Souhi player actions, permissions, world transitions and state synchronization"
 
 java {

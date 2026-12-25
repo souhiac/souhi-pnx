@@ -1,6 +1,6 @@
 name: SouhiPNX
 main: dev.souhi.pnx.SouhiPnxPlugin
-version: 0.1.1
+version: 0.1.2
 api: ["3.0.6"]
 load: POSTWORLD
 author: Zwuiix
@@ -11,3 +11,21 @@ permissions:
   souhi.backend:
     description: Marks permissions synchronized from the Souhi proxy.
     default: false
+  souhi.command:
+    default: op
+  souhi.alerts:
+    default: op
+  souhi.checks:
+    default: op
+  souhi.gui:
+    default: op
+  souhi.info:
+    default: op
+  souhi.logs:
+    default: op
+  souhi.reveal:
+    default: op
+  souhi.stats:
+    default: op
+  souhi.admin:
+    default: op
