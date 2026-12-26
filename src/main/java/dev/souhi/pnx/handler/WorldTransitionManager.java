@@ -6,7 +6,10 @@ import dev.souhi.pnx.session.BackendSession;
 import org.powernukkitx.Player;
 import org.powernukkitx.level.Level;
 
-/** Only publish levels that the player actually entered, after PNX has resolved the change. */
+/**
+ * Only publish levels that the player actually entered. PNX sends the first chunks from within the
+ * teleport, so the level is announced before them: the proxy drops everything it received earlier.
+ */
 public final class WorldTransitionManager {
     private final ResyncProcessor resync;
 
@@ -14,23 +17,24 @@ public final class WorldTransitionManager {
         this.resync = resync;
     }
 
-    public void tick(Player player, BackendSession session) {
+    /** Returns whether the player entered another level, announced in order with native packets. */
+    public boolean announceIfChanged(Player player, BackendSession session) {
         Level level = player.getLevel();
-        if (!session.inLevel(level.getId())) {
-            PlayerChangeWorldPacket packet = new PlayerChangeWorldPacket();
-            packet.transitionId = session.transitionId() + 1;
-            packet.worldId = level.getFolderName();
-            packet.dimension = level.getDimension();
-            packet.position = ResyncProcessor.position(player);
-            packet.yaw = (float) player.getYaw();
-            packet.pitch = (float) player.getPitch();
-            if (player.sendPacketImmediately(packet)) {
-                session.announced(level.getId(), System.nanoTime());
-            } else {
-                player.close("Souhi world announcement failed.");
-            }
-            return;
-        }
+        if (session.inLevel(level.getId())) return false;
+        PlayerChangeWorldPacket packet = new PlayerChangeWorldPacket();
+        packet.transitionId = session.transitionId() + 1;
+        packet.worldId = level.getFolderName();
+        packet.dimension = level.getDimension();
+        packet.position = ResyncProcessor.position(player);
+        packet.yaw = (float) player.getYaw();
+        packet.pitch = (float) player.getPitch();
+        session.announced(level.getId(), System.nanoTime());
+        player.sendPacket(packet);
+        return true;
+    }
+
+    public void tick(Player player, BackendSession session) {
+        if (announceIfChanged(player, session)) return;
         if (session.expired(System.nanoTime())) {
             player.close("Souhi world sync timed out.");
             return;

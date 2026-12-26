@@ -7,6 +7,7 @@ import dev.souhi.pnx.protocol.PlayerWorldReadyPacket;
 import dev.souhi.pnx.protocol.TeleportPacket;
 import dev.souhi.pnx.session.BackendSession;
 import dev.souhi.pnx.session.SessionRegistry;
+import org.cloudburstmc.protocol.bedrock.packet.NetworkChunkPublisherUpdatePacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.event.EventHandler;
 import org.powernukkitx.event.EventPriority;
@@ -14,6 +15,7 @@ import org.powernukkitx.event.Listener;
 import org.powernukkitx.event.player.PlayerJoinEvent;
 import org.powernukkitx.event.player.PlayerQuitEvent;
 import org.powernukkitx.event.server.PacketReceiveEvent;
+import org.powernukkitx.event.server.PacketSendEvent;
 import org.powernukkitx.math.Vector3;
 import org.powernukkitx.plugin.Plugin;
 
@@ -69,6 +71,15 @@ public final class InternalPacketHandler implements Listener {
                                 resync.process(player, session, request);
                             }
                         });
+    }
+
+    /** PNX publishes the chunk view right before the first chunks of a level. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPacketSend(PacketSendEvent event) {
+        if (!(event.getPacket() instanceof NetworkChunkPublisherUpdatePacket)) return;
+        Player player = event.getPlayer();
+        BackendSession session = sessions.get(player);
+        if (session != null) transitions.announceIfChanged(player, session);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
