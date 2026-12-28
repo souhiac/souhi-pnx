@@ -38,7 +38,11 @@ class BackendSessionTest {
         assertFalse(session.matchesWorld(1, 9));
         assertFalse(session.matchesWorld(2, 8));
         assertTrue(session.matchesWorld(2, 9));
-        session.completeTransition();
+        assertFalse(session.completeTransition(1, 9));
+        assertFalse(session.completeTransition(2, 8));
+        assertTrue(session.transitionPending());
+        assertTrue(session.completeTransition(2, 9));
+        assertFalse(session.completeTransition(2, 9));
         assertTrue(session.shouldPublish(Vector3f.ZERO, false));
         assertFalse(session.expired(Long.MAX_VALUE));
     }
@@ -70,7 +74,7 @@ class BackendSessionTest {
         var oldAction = new ActionPacket();
         session.track(oldPacket, oldAction);
         session.announced(9, 0);
-        session.completeTransition();
+        assertTrue(session.completeTransition(1, 9));
         var newAction = new ActionPacket();
         newAction.transitionId = session.transitionId();
         session.track(newPacket, newAction);
@@ -83,7 +87,7 @@ class BackendSessionTest {
         assertFalse(session.acceptActionId(0));
         assertTrue(session.acceptActionId(3));
         session.announced(8, 0);
-        session.completeTransition();
+        assertTrue(session.completeTransition(1, 8));
         assertFalse(session.acceptActionId(3));
         assertFalse(session.acceptActionId(2));
         assertTrue(session.acceptActionId(4));

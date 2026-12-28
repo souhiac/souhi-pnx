@@ -7,7 +7,10 @@ import dev.souhi.pnx.protocol.PlayerWorldReadyPacket;
 import dev.souhi.pnx.protocol.TeleportPacket;
 import dev.souhi.pnx.session.BackendSession;
 import dev.souhi.pnx.session.SessionRegistry;
+import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.LevelChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkChunkPublisherUpdatePacket;
+import org.cloudburstmc.protocol.bedrock.packet.SubChunkPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.event.EventHandler;
 import org.powernukkitx.event.EventPriority;
@@ -73,13 +76,20 @@ public final class InternalPacketHandler implements Listener {
                         });
     }
 
-    /** PNX publishes the chunk view right before the first chunks of a level. */
+    /** A direct terrain send may precede the regular publisher update. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPacketSend(PacketSendEvent event) {
-        if (!(event.getPacket() instanceof NetworkChunkPublisherUpdatePacket)) return;
+        if (!startsTerrain(event.getPacket()) || !plugin.getServer().isPrimaryThread()) return;
         Player player = event.getPlayer();
+        if (player == null) return;
         BackendSession session = sessions.get(player);
         if (session != null) transitions.announceIfChanged(player, session);
+    }
+
+    static boolean startsTerrain(BedrockPacket packet) {
+        return packet instanceof NetworkChunkPublisherUpdatePacket
+                || packet instanceof LevelChunkPacket
+                || packet instanceof SubChunkPacket;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

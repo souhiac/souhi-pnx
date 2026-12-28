@@ -53,8 +53,8 @@ public final class WorldTransitionManager {
         confirmation.transitionId = packet.transitionId;
         confirmation.acknowledged = true;
         player.sendPacket(confirmation);
-        if (pending) {
-            session.completeTransition();
+        // A send listener may have started another transition during confirmation.
+        if (pending && session.completeTransition(packet.transitionId, player.getLevel().getId())) {
             resync.publishSnapshot(player, session, true);
         }
     }

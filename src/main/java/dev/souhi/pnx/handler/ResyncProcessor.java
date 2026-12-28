@@ -20,9 +20,10 @@ public final class ResyncProcessor {
         if (!session.matchesWorld(request.transitionId, player.getLevel().getId())) return;
         int flags = request.flags;
         syncState(player, flags);
+        if (!session.matchesWorld(request.transitionId, player.getLevel().getId())) return;
         if ((flags & PlayerResyncPacket.PLAYER_STATE) != 0) publishSnapshot(player, session, true);
-        if ((flags & PlayerResyncPacket.BLOCKS) != 0) resyncBlocks(player, request.blockPositions);
-        if ((flags & PlayerResyncPacket.CHUNKS) != 0) resyncChunks(player, request.chunkPositions);
+        if ((flags & PlayerResyncPacket.BLOCKS) != 0) resyncBlocks(player, session, request);
+        if ((flags & PlayerResyncPacket.CHUNKS) != 0) resyncChunks(player, session, request);
     }
 
     public void syncAll(Player player) {
@@ -57,7 +58,8 @@ public final class ResyncProcessor {
         player.sendPacket(packet);
     }
 
-    private static void resyncBlocks(Player player, List<Vector3i> positions) {
+    private static void resyncBlocks(
+            Player player, BackendSession session, PlayerResyncPacket request) {
         Level level = player.getLevel();
         Set<Vector3i> nearby = new LinkedHashSet<>();
         int[][] offsets = {
@@ -69,7 +71,7 @@ public final class ResyncProcessor {
             {0, 0, 1},
             {0, 0, -1}
         };
-        for (Vector3i requested : positions) {
+        for (Vector3i requested : request.blockPositions) {
             for (int[] offset : offsets) {
                 nearby.add(
                         Vector3i.from(
@@ -80,6 +82,7 @@ public final class ResyncProcessor {
         }
 
         for (Vector3i position : nearby) {
+            if (!session.matchesWorld(request.transitionId, player.getLevel().getId())) return;
             if (!level.isYInRange(position.getY())) continue;
             if (distanceSquared(player, position.getX(), position.getY(), position.getZ())
                     > 64 * 64) continue;
@@ -93,11 +96,13 @@ public final class ResyncProcessor {
         }
     }
 
-    private static void resyncChunks(Player player, List<Vector2i> positions) {
+    private static void resyncChunks(
+            Player player, BackendSession session, PlayerResyncPacket request) {
         Level level = player.getLevel();
         int playerChunkX = ((int) Math.floor(player.getX())) >> 4;
         int playerChunkZ = ((int) Math.floor(player.getZ())) >> 4;
-        for (Vector2i chunk : positions) {
+        for (Vector2i chunk : request.chunkPositions) {
+            if (!session.matchesWorld(request.transitionId, player.getLevel().getId())) return;
             if (Math.abs((long) chunk.getX() - playerChunkX) > 4
                     || Math.abs((long) chunk.getY() - playerChunkZ) > 4) continue;
             if (level.getChunkIfLoaded(chunk.getX(), chunk.getY()) == null) continue;

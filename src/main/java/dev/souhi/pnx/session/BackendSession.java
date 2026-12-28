@@ -83,8 +83,10 @@ public final class BackendSession {
         return id == transitionId && inLevel(currentLevelId);
     }
 
-    public void completeTransition() {
+    public boolean completeTransition(long id, int currentLevelId) {
+        if (!transitionPending || !matchesWorld(id, currentLevelId)) return false;
         transitionPending = false;
+        return true;
     }
 
     public boolean shouldPublish(Vector3f current, boolean force) {
